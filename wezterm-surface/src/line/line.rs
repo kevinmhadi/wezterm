@@ -1009,6 +1009,21 @@ impl Line {
         self.prune_trailing_blanks(seqno);
     }
 
+    /// Like `fill_range`, but keeps the image placements attached to
+    /// the erased cells. Used for the erase commands that must clear
+    /// text without affecting graphics.
+    pub fn erase_range_keeping_image_placements(
+        &mut self,
+        cols: Range<usize>,
+        cell: &Cell,
+        seqno: SequenceNo,
+    ) {
+        for x in cols {
+            self.set_cell_impl(x, cell.clone(), false, seqno);
+        }
+        self.prune_trailing_blanks(seqno);
+    }
+
     pub fn len(&self) -> usize {
         match &self.cells {
             CellStorage::V(cells) => cells.len(),

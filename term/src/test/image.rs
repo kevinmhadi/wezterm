@@ -138,3 +138,17 @@ fn kitty_alt_screen_delete_keeps_primary_images() {
 
     first_image(&term);
 }
+
+/// Erasing text (EL/ED other than "clear screen") must leave Kitty image
+/// placements in place; omp repaints rows under an image with `CSI K`.
+#[test]
+fn kitty_erase_in_line_keeps_placement() {
+    let mut term = TestTerm::new(3, 20, 0);
+
+    let seq = format!("\x1b_Ga=t,t=d,f=100,q=2,i=9;{}\x1b\\", TINY_PNG_BASE64);
+    term.print(seq.as_bytes());
+    term.print(b"\x1b_Ga=p,q=2,C=1,i=9,p=1,c=2,r=1\x1b\\");
+    term.print(b"\r\x1b[K\x1b[0K\x1b[2K\x1b[J");
+
+    first_image(&term);
+}

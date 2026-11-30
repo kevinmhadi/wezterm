@@ -435,6 +435,9 @@ impl Screen {
         line.cells_mut().get(x)
     }
 
+    /// Erase `cols` of row `y`. Image placements in those cells are
+    /// removed only when `clear_image_placements` is set: the Kitty
+    /// graphics protocol reserves that for clearing the screen.
     pub fn clear_line(
         &mut self,
         y: VisibleRowIndex,
@@ -442,13 +445,19 @@ impl Screen {
         attr: &CellAttributes,
         seqno: SequenceNo,
         bidi_mode: BidiMode,
+        clear_image_placements: bool,
     ) {
         let line_idx = self.phys_row(y);
         let line = self.line_mut(line_idx);
         if cols.start == 0 {
             bidi_mode.apply_to_line(line, seqno);
         }
-        line.fill_range(cols, &Cell::blank_with_attrs(attr.clone()), seqno);
+        let blank = Cell::blank_with_attrs(attr.clone());
+        if clear_image_placements {
+            line.fill_range(cols, &blank, seqno);
+        } else {
+            line.erase_range_keeping_image_placements(cols, &blank, seqno);
+        }
     }
 
     /// Ensure that row is within the range of the physical portion of
