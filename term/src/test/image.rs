@@ -124,3 +124,17 @@ fn kitty_frame_edit_keeps_the_stored_hash_current() {
 
     assert_ne!(edited_hash, transmitted_hash);
 }
+
+/// The alternate screen has its own Kitty image store: deleting every image
+/// there must not discard images transmitted on the primary screen.
+#[test]
+fn kitty_alt_screen_delete_keeps_primary_images() {
+    let mut term = TestTerm::new(3, 10, 0);
+
+    let seq = format!("\x1b_Ga=t,t=d,f=100,q=2,i=7;{}\x1b\\", TINY_PNG_BASE64);
+    term.print(seq.as_bytes());
+    term.print(b"\x1b[?1049h\x1b_Ga=d,d=A,q=2\x1b\\\x1b[?1049l");
+    term.print(b"\x1b_Ga=p,q=2,i=7\x1b\\");
+
+    first_image(&term);
+}

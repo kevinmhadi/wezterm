@@ -298,7 +298,14 @@ impl FrameDecoder {
                 decoder
                     .set_limits(limits)
                     .context("WebPDecoder::set_limits")?;
-                decoder.into_frames()
+                if decoder.has_animation() {
+                    decoder.into_frames()
+                } else {
+                    let buf = DynamicImage::from_decoder(decoder)?.into_rgba8();
+                    let delay = image::Delay::from_numer_denom_ms(u32::MAX, 1);
+                    let frame = Frame::from_parts(buf, 0, 0, delay);
+                    Frames::new(Box::new(std::iter::once(ImageResult::Ok(frame))))
+                }
             }
             _ => {
                 let buf = reader.decode().context("decode image")?;

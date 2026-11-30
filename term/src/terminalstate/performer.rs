@@ -722,11 +722,13 @@ impl<'a> Performer<'a> {
                 self.progress = Progress::default();
 
                 self.screen.full_reset();
-                self.screen.activate_alt_screen(seqno);
+                self.set_alt_screen_active(true);
                 self.erase_in_display(EraseInDisplay::EraseDisplay);
-                self.screen.activate_primary_screen(seqno);
+                self.kitty_remove_all_placements(true);
+                self.set_alt_screen_active(false);
                 self.erase_in_display(EraseInDisplay::EraseScrollback);
                 self.erase_in_display(EraseInDisplay::EraseDisplay);
+                self.kitty_remove_all_placements(true);
                 self.palette_did_change();
             }
 

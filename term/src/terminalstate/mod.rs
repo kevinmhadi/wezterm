@@ -374,7 +374,10 @@ pub struct TerminalState {
 
     user_vars: HashMap<String, String>,
 
+    /// Kitty images for the active screen; the other screen's are kept in
+    /// `inactive_kitty_img` so that each screen has its own image store.
     kitty_img: KittyImageState,
+    inactive_kitty_img: KittyImageState,
     seqno: SequenceNo,
 
     /// The unicode version that is in effect
@@ -583,6 +586,7 @@ impl TerminalState {
             image_cache: lru::LruCache::new(NonZeroUsize::new(16).unwrap()),
             user_vars: HashMap::new(),
             kitty_img: Default::default(),
+            inactive_kitty_img: Default::default(),
             seqno,
             unicode_version,
             unicode_version_stack: vec![],
@@ -716,6 +720,20 @@ impl TerminalState {
     /// the alternate screen).
     pub fn screen_mut(&mut self) -> &mut Screen {
         &mut self.screen
+    }
+
+    /// Switch between the primary and alternate screens, along with
+    /// the Kitty image store that belongs to each of them.
+    fn set_alt_screen_active(&mut self, alt: bool) {
+        if self.screen.is_alt_screen_active() == alt {
+            return;
+        }
+        if alt {
+            self.screen.activate_alt_screen(self.seqno);
+        } else {
+            self.screen.activate_primary_screen(self.seqno);
+        }
+        std::mem::swap(&mut self.kitty_img, &mut self.inactive_kitty_img);
     }
 
     fn set_clipboard_contents(
@@ -1394,9 +1412,10 @@ impl TerminalState {
                 self.top_and_bottom_margins = 0..self.screen().physical_rows as i64;
                 self.left_and_right_margins = 0..self.screen().physical_cols;
                 self.left_and_right_margin_mode = false;
-                self.screen.activate_alt_screen(self.seqno);
+                self.set_alt_screen_active(true);
                 self.screen.saved_cursor().take();
-                self.screen.activate_primary_screen(self.seqno);
+                self.kitty_remove_all_placements(true);
+                self.set_alt_screen_active(false);
                 self.screen.saved_cursor().take();
                 self.kitty_remove_all_placements(true);
 
@@ -1801,7 +1820,7 @@ impl TerminalState {
                 DecPrivateModeCode::EnableAlternateScreen,
             )) => {
                 if !self.screen.is_alt_screen_active() {
-                    self.screen.activate_alt_screen(self.seqno);
+                    self.set_alt_screen_active(true);
                     self.pen = CellAttributes::default();
                 }
             }
@@ -1811,7 +1830,7 @@ impl TerminalState {
                 if self.screen.is_alt_screen_active() {
                     self.pen = CellAttributes::default();
                     self.erase_in_display(EraseInDisplay::EraseDisplay);
-                    self.screen.activate_primary_screen(self.seqno);
+                    self.set_alt_screen_active(false);
                 }
             }
 
@@ -1819,7 +1838,7 @@ impl TerminalState {
                 DecPrivateModeCode::EnableAlternateScreen,
             )) => {
                 if self.screen.is_alt_screen_active() {
-                    self.screen.activate_primary_screen(self.seqno);
+                    self.set_alt_screen_active(false);
                     self.pen = CellAttributes::default();
                 }
             }
@@ -2018,17 +2037,20 @@ impl TerminalState {
             )) => {
                 if !self.screen.is_alt_screen_active() {
                     self.dec_save_cursor();
-                    self.screen.activate_alt_screen(self.seqno);
+                    self.set_alt_screen_active(true);
                     self.set_cursor_pos(&Position::Absolute(0), &Position::Absolute(0));
                     self.pen = CellAttributes::default();
                     self.erase_in_display(EraseInDisplay::EraseDisplay);
+                    // The alternate screen starts out without images, just as
+                    // it starts out without text.
+                    self.kitty_remove_all_placements(true);
                 }
             }
             Mode::ResetDecPrivateMode(DecPrivateMode::Code(
                 DecPrivateModeCode::ClearAndEnableAlternateScreen,
             )) => {
                 if self.screen.is_alt_screen_active() {
-                    self.screen.activate_primary_screen(self.seqno);
+                    self.set_alt_screen_active(false);
                     self.dec_restore_cursor();
                 }
             }
